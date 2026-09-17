@@ -1,0 +1,13 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^\.github$
+^LICENSE\.md$
+^\.claude$
+^dev$
+^README\.Rmd$
+^SCOPE\.md$
+^CLAUDE\.md$
+^\.lintr$

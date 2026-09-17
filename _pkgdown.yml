@@ -1,0 +1,24 @@
+url: https://jeanlucj.github.io/T3GenoTools/
+template:
+  bootstrap: 5
+reference:
+- title: Start here
+  contents: [geno_config, build_grm, build_partials, combine_partials, partial_dfs]
+- title: Discovery and download
+  contents: [find_geno_sources, coverage_table, projects_for_accessions,
+             project_accessions, archived_files, download_protocol_vcfs,
+             build_alias_lookup]
+- title: VCFs and dosages
+  contents: [vcf_to_dosage, get_dosage, read_vcf_samples, vcf_stat, count_markers,
+             thin_vcf, merge_dosage, qc_markers, mean_impute, impute_glmnet]
+- title: Relationship matrices
+  contents: [protocol_grm, protocol_key, vanraden_grm, standardize_grm, finalize_grm,
+             effective_n, center_dfs]
+- title: The EM combiner
+  contents: [combine_covariances, covariance_combiner, covcomb_control]
+- title: Pedigree partials
+  contents: [pedigree_partials, pedigree_group_members, read_pedigree_group,
+             germplasm_name_map, resolve_names_to_dbids]
+- title: The shared cache
+  contents: [geno_cache_root, geno_cache_dir, keyed_cache, cache_key, file_stamp,
+             stable_hash, migrate_cache, db_slug]

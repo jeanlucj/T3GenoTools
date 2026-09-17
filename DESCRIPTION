@@ -1,0 +1,46 @@
+Type: Package
+Package: T3GenoTools
+Title: Genotype Dosages, Relationship Matrices and a Shared Species-Aware Cache for T3
+Version: 0.1.0
+Authors@R:
+    person("Jannink", "Jean-Luc", , "jeanluc.work@gmail.com",
+      role = c("aut", "cre"),
+      comment = c(ORCID = "0000-0003-4849-628X"))
+Description: Finds the genotyping protocols and projects on a Triticeae
+    Toolbox (T3) Breedbase instance that cover a set of accessions, turns their
+    archived VCFs into dosage matrices, builds per-source genomic relationship
+    matrices, and combines them (optionally with pedigree relationship
+    matrices) into one relationship matrix with a Wishart-EM covariance
+    combiner. Every expensive intermediate is cached in one per-user cache that
+    is shared by every project and partitioned by database, so that DbIds from
+    the wheat, barley and oat instances can never collide.
+License: MIT + file LICENSE
+URL: https://jeanlucj.github.io/T3GenoTools/
+Depends:
+    R (>= 4.1)
+Imports:
+    cli,
+    dplyr,
+    readr,
+    rlang,
+    stats,
+    T3BrapiHelpers,
+    tibble,
+    tools,
+    utils,
+    withr
+Suggests:
+    BrAPI,
+    CovCombR,
+    glmnet,
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0),
+    vcfR
+Remotes:
+    github::TriticeaeToolbox/BrAPI.R,
+    github::jeanlucj/T3BrapiHelpers
+Config/testthat/edition: 3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.0
