@@ -12,11 +12,26 @@ repository. Usage is in `README.md`; the scope boundary with T3BrapiHelpers is
 
 ## Commands
 
+`T3Cache` is a sibling repository (`../T3Cache`) and is **not on GitHub yet**, so
+nothing in `Remotes:` can resolve it. Install it first, and after any change to
+it:
+
+```sh
+R CMD INSTALL ../T3Cache
+```
+
+Add `github::jeanlucj/T3Cache` to `Remotes:` here and in `../T3BrapiHelpers` once
+that repository is pushed -- until then CI cannot build either package.
+
 ```r
 devtools::document()   # after any roxygen change; NAMESPACE is generated
 devtools::test()       # offline; fake connections, throwaway cache roots
 devtools::check(args = "--no-manual")   # must stay 0 errors / 0 warnings / 0 notes
 ```
+
+Beware: a plain `devtools::install()` here resolves `Remotes:` and will
+**overwrite a locally modified `T3BrapiHelpers`** with GitHub's released version.
+Use `R CMD INSTALL .` while both are being changed together.
 
 ## Conventions
 
@@ -31,13 +46,16 @@ devtools::check(args = "--no-manual")   # must stay 0 errors / 0 warnings / 0 no
 - Tests must never touch the real cache: every test that caches calls
   `local_cache()`.
 
-## Scope boundary with T3BrapiHelpers
+## Scope boundary with T3Cache and T3BrapiHelpers
 
-Metadata questions with tidy answers belong in `../T3BrapiHelpers`; anything that
-writes to disk or does numerical modelling belongs here. This package Imports
-T3BrapiHelpers (for synonyms only); T3BrapiHelpers only *Suggests* this one, for
-its deprecated `covariance_combiner()` shim -- an Imports edge back is a cycle.
-Full note: `SCOPE.md`.
+Cache *machinery* -- roots, partitions, keys, hashes, locks -- belongs in
+`../T3Cache`, which depends on nothing but base R and knows nothing about BrAPI.
+Metadata questions with tidy answers belong in `../T3BrapiHelpers`, including the
+whole-database `germplasm/` tier it now writes. Numerical modelling belongs here.
+This package Imports both (T3BrapiHelpers for the germplasm table and synonyms
+only); T3BrapiHelpers only *Suggests* this one, for its deprecated
+`covariance_combiner()` shim -- an Imports edge back is a cycle. Full note:
+`SCOPE.md`.
 
 ## Things that need several files to understand
 
@@ -47,12 +65,24 @@ Full note: `SCOPE.md`.
   `keyed_read()`. Everything else is request-keyed: hash-named file + `.key.rds`
   sidecar, hash-named because the cache is shared and two requests for the same
   protocol must not overwrite each other.
+- **The cache primitives are T3Cache's.** `R/cache.R` is now the adapter: the
+  tier layout, the negative cache, and the binding of each call to a
+  `geno_config()`. `cache_key()`, `stable_hash()`, `file_stamp()` and
+  `keyed_write()` are re-exported unchanged, so callers did not have to move;
+  `keyed_read()` is a wrapper that wires in this package's narration.
 - **Hashes must survive R upgrades.** Use `stable_hash()`, never `rlang::hash()`
   or anything built on `serialize()`: serialization format 3 embeds the R version,
   and identical partials hashed differently under R 4.5.2 and 4.6.1. A change to
-  `stable_hash()` renames every cache entry; its output is pinned by a test.
+  it renames every cache entry -- every repository's, not just this one's -- and
+  its output is pinned by a test in T3Cache.
 - **`db_name` is in every key and `db_slug` in every path.** DbIds repeat across
-  T3 instances.
+  T3 instances. `geno_config()` canonicalizes `db_name` through
+  `T3Cache::t3_db_name()`, so two spellings of one database cannot share a
+  partition while disagreeing about its keys.
+- **Synonyms come from the shared germplasm table.** `build_alias_lookup()` reads
+  `T3BrapiHelpers::t3_alias_lookup()` over the whole-database `germplasm/` tier
+  and caches nothing itself. The old `synonyms/` tier is gone: a request-keyed
+  synonym map is why fixing the lookup fixed nothing already cached.
 - **The expensive/cheap split** (`build_partials()` / `combine_partials()`). The
   combine is cached on the partials' hashes and the *derived* df vector, and
   deliberately **not** on the accession set: subsetting and injecting ungenotyped

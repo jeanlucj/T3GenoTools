@@ -20,5 +20,5 @@ reference:
   contents: [pedigree_partials, pedigree_group_members, read_pedigree_group,
              germplasm_name_map, resolve_names_to_dbids]
 - title: The shared cache
-  contents: [geno_cache_root, geno_cache_dir, keyed_cache, cache_key, file_stamp,
-             stable_hash, migrate_cache, db_slug]
+  contents: [geno_cache_root, geno_cache_dir, keyed_read, reexports,
+             migrate_cache, db_slug]

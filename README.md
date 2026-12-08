@@ -60,19 +60,31 @@ geno_cache_root()
 
 It is `tools::R_user_dir("T3GenoTools", "data")` -- the *data* directory, not the
 *cache* directory, because macOS may purge `~/Library/Caches` and these files take
-hours to rebuild. Override it with `options(T3GenoTools.cache_root = ...)`, the
-environment variable `T3GENOTOOLS_CACHE`, or `geno_config(cache_root = ...)` --
-for example to put it on node-local scratch on a cluster.
+hours to rebuild. Override it with `options(T3Cache.cache_root = ...)`, the
+environment variable `T3_CACHE`, or `geno_config(cache_root = ...)` -- for example
+to put it on node-local scratch on a cluster. (`T3GENOTOOLS_CACHE` still works and
+warns: the cache no longer holds only genotypes.)
 
 **It is outside every git repository, so a backup of your repositories does not
 include it.**
 
 ```
 <root>/v1/<database>/          e.g. v1/T3_Oat, v1/T3_Barley, v1/T3_Wheat
-  vcf/  dosage/  stat/  unparseable/  partials/  grm/  coverage/  archive/  proj_acc/  synonyms/  locks/
+  vcf/  dosage/  stat/  unparseable/  partials/  grm/  coverage/  archive/  proj_acc/  locks/
+  germplasm/                   written by T3BrapiHelpers
 ```
 
-- **Species-aware.** The same protocol id on two databases is two entries.
+The primitives -- the root and partition resolution, request keys, the stable
+hash, atomic writes and the locks -- are
+[T3Cache](https://github.com/jeanlucj/T3Cache)'s, which this package and
+`T3BrapiHelpers` both import. That is what makes their caches *the same cache*: a
+repository that wants a germplasm table does not have to depend on a genotype
+package to get one, and the germplasm table it reads is the one used to match VCF
+sample names here.
+
+- **Species-aware.** The same protocol id on two databases is two entries. One
+  database spelled two ways (`"T3/Oat"`, `"oat.triticeaetoolbox.org"`) is one
+  partition: `T3Cache::t3_db_slug()` is the only lookup.
 - **Request-keyed.** Entries are named by a hash of the request, with the request
   itself in a sidecar `.key.rds`. When a request misses, the package prints which
   setting differs from the closest earlier one, so a slow rebuild says why.

@@ -78,11 +78,50 @@ test_that("downloads always name the protocol, project and file", {
   expect_false(any(vapply(seen, is.null, logical(1))))
 })
 
-test_that("build_alias_lookup degrades to exact matching without $search", {
+test_that("build_alias_lookup degrades to exact matching without a germplasm query", {
   local_cache()
   expect_length(build_alias_lookup(fake_conn(), c("a", "b"), test_cfg()), 0)
   expect_length(build_alias_lookup(list(search = function(...) 1), "a",
                                    test_cfg(use_synonyms = FALSE)), 0)
+})
+
+test_that("build_alias_lookup reads the shared whole-database germplasm tier", {
+  root <- local_cache()
+  cfg <- test_cfg()
+  conn <- fake_germ_conn()
+  lk <- build_alias_lookup(conn, c("N5", "N6"), cfg)
+  expect_equal(unname(lk[c("N5", "N6", "PRELIM_N5")]), c("N5", "N6", "N5"))
+  # Restricted to what was asked for: another accession's synonym is not in it.
+  expect_false("PRELIM_X" %in% names(lk))
+
+  # One pull serves the next caller, and the next repository: it is the shared
+  # germplasm/ tier, not a per-request synonym map.
+  n <- conn$calls$germplasm
+  expect_equal(n, 1L)
+  build_alias_lookup(conn, c("N5", "N6", "SOMEONE_ELSE"), cfg)
+  expect_equal(conn$calls$germplasm, n)
+  expect_length(list.files(file.path(root, "v1", "T3_Test", "germplasm"),
+                           pattern = "^germplasm_[0-9a-f]+\\.rds$"), 1)
+  # And no synonyms/ tier is written any more.
+  expect_false(dir.exists(file.path(root, "v1", "T3_Test", "synonyms")))
+})
+
+test_that("a germplasm pull that fails leaves genotyping running", {
+  local_cache()
+  # No germplasm table and no way to get one: it falls back to asking for these
+  # accessions' synonyms, which fails too, and degrades to identity -- i.e. to
+  # exact-name matching. A synonym hiccup must not abort genotyping.
+  conn <- fake_conn()
+  conn$get <- function(...) stop("HTTP 401")
+  conn$search <- function(...) stop("HTTP 401")
+  expect_warning(lk <- build_alias_lookup(conn, "N5", test_cfg()),
+                 "persistently failed")
+  expect_equal(unname(lk["N5"]), "N5")
+
+  # With no $search to fall back to there is nothing to warn about: empty.
+  conn2 <- fake_conn()
+  conn2$get <- function(...) stop("HTTP 401")
+  expect_length(build_alias_lookup(conn2, "N5", test_cfg()), 0)
 })
 
 # --- whole-project dosage cache ------------------------------------------

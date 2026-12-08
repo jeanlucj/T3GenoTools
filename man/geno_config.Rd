@@ -23,6 +23,7 @@ geno_config(
   use_synonyms = TRUE,
   seed = 2345,
   coverage_max_age_days = 7,
+  germplasm_max_age_days = 30,
   dosage_budget_bytes = 2e+09,
   download_tries = 2,
   retry_failed_after_days = 7,
@@ -32,7 +33,10 @@ geno_config(
 \arguments{
 \item{db_name}{Name of the database the connection points at, e.g.
 \code{"T3/Oat"}, \code{"T3/Barley"}, \code{"T3/Wheat"} (the names used by
-\code{BrAPI::getBrAPIConnection()}). Required: there is no safe default.}
+\code{BrAPI::getBrAPIConnection()}). Required: there is no safe default. Any
+known spelling is accepted and folded to the canonical one by
+\code{\link[T3Cache:t3_db_name]{T3Cache::t3_db_name()}}, so two repositories cannot end up with two
+partitions of one database.}
 
 \item{cache_root}{Root of the shared cache. \code{NULL} resolves it with
 \code{\link[=geno_cache_root]{geno_cache_root()}}.}
@@ -83,6 +87,13 @@ independently, and the caller's random-number stream is never touched.}
 
 \item{coverage_max_age_days}{How long a coverage table or an archived-file
 list may be reused. The server's answer changes when genotyping is added.}
+
+\item{germplasm_max_age_days}{How long the shared whole-database germplasm
+table (the \verb{germplasm/} tier, written by
+\code{T3BrapiHelpers::t3_germplasm_table()}) may be reused before it is pulled
+again. Accessions are added far more often than they are renamed, and T3
+does not populate BrAPI's \code{lastUpdate}, so there is nothing to validate it
+against -- only a TTL and an explicit refresh.}
 
 \item{dosage_budget_bytes}{Largest dense dosage matrix \code{\link[=get_dosage]{get_dosage()}} will
 cache; bigger projects are cached thinned.}

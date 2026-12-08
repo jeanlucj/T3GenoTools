@@ -49,4 +49,10 @@ export(thin_vcf)
 export(vanraden_grm)
 export(vcf_stat)
 export(vcf_to_dosage)
+importFrom(T3Cache,
+  cache_key,
+  file_stamp,
+  keyed_write,
+  stable_hash
+)
 importFrom(rlang,"%||%")

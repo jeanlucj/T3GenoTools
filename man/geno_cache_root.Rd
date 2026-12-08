@@ -13,19 +13,17 @@ geno_cache_root(root = NULL)
 A path. It is not created.
 }
 \description{
-Resolved in this order, first match wins:
-\enumerate{
-\item the \code{root} argument;
-\item \code{getOption("T3GenoTools.cache_root")};
-\item the environment variable \code{T3GENOTOOLS_CACHE};
-\item \code{tools::R_user_dir("T3GenoTools", "data")}.
-}
+A thin wrapper on \code{\link[T3Cache:t3_cache_root]{T3Cache::t3_cache_root()}}, which resolves it in this
+order, first match wins: the \code{root} argument;
+\code{getOption("T3Cache.cache_root")}; \code{getOption("T3GenoTools.cache_root")}; the
+environment variable \code{T3_CACHE}; the environment variable
+\code{T3GENOTOOLS_CACHE} (deprecated -- the cache no longer holds only genotypes --
+honoured with one warning per session); \code{tools::R_user_dir("T3GenoTools", "data")}.
 }
 \details{
-The default is the \emph{data} directory, not the \emph{cache} directory, on purpose:
-macOS treats \verb{~/Library/Caches} as purgeable, and these files take hours to
-rebuild. Note that it is outside any git repository, and so outside any backup
-that only covers repositories.
-
-Point it somewhere else for a cluster run, e.g. node-local scratch.
+The default path still says \code{T3GenoTools}, and the \emph{data} directory rather
+than the \emph{cache} directory, on purpose: that is where the existing cache is,
+and macOS treats \verb{~/Library/Caches} as purgeable while these files take hours
+to rebuild. Note that it is outside any git repository, and so outside any
+backup that only covers repositories.
 }

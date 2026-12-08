@@ -16,7 +16,8 @@
 # link into the shared cache.
 
 .migration_dir <- function(cfg) {
-  file.path(geno_cache_root(cfg$cache_root), .CACHE_SCHEMA, "_migration")
+  file.path(geno_cache_root(cfg$cache_root), T3Cache::t3_cache_schema(),
+            "_migration")
 }
 
 #' Bring an existing project cache into the shared cache

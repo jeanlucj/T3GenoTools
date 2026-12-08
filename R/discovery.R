@@ -266,42 +266,61 @@ download_protocol_vcfs <- function(conn, protocol_id, cfg, refresh = FALSE) {
 #' Alias-to-primary lookup for a set of accessions
 #'
 #' Maps every known alias of `names` -- each primary name to itself, and each
-#' synonym to its primary -- via `T3BrapiHelpers::build_synonym_lookup()`.
+#' synonym to its primary -- so that a VCF sample carrying a demoted preliminary
+#' line name is recognized as the accession that was asked for.
+#'
+#' It reads `T3BrapiHelpers::t3_alias_lookup()`, which derives the map from the
+#' one whole-database germplasm table in the shared cache's `germplasm/` tier.
+#' There is no `synonyms/` tier any more: it was a request-keyed subset of that
+#' table, which is how one repository's synonym map and another's came to
+#' disagree about the same accession -- and why fixing the lookup fixed nothing
+#' already cached. One table, one fix.
+#'
 #' Degrades to an empty lookup, i.e. exact-name matching, when synonyms are
-#' switched off, when the connection cannot search (as in offline tests), or
-#' when the lookup fails; a synonym hiccup should not abort genotyping.
+#' switched off, when the connection cannot query germplasm (as in offline
+#' tests), or when the lookup fails; a synonym hiccup should not abort
+#' genotyping. A database that has no cached table and no way to download one
+#' falls back to the per-name search, which needs no whole-database pull.
 #'
 #' @param conn A BrAPI connection.
 #' @param names Primary accession names.
 #' @param cfg A [geno_config()].
-#' @param refresh Ignore the cache.
+#' @param refresh Re-download the germplasm table.
 #' @return A named character vector (names = aliases, values = primaries).
 #' @export
 build_alias_lookup <- function(conn, names, cfg, refresh = FALSE) {
   .check_cfg(cfg)
   if (!cfg$use_synonyms) return(character(0))
-  if (!is.function(conn$search)) {
-    .note(cfg, "  connection has no $search method; skipping synonym lookup")
+  if (!is.function(conn$get) && !is.function(conn$search)) {
+    .note(cfg, "  connection cannot query germplasm; skipping synonym lookup")
     return(character(0))
   }
   names <- unique(as.character(names))
   names <- names[!is.na(names) & nzchar(names)]
   if (!length(names)) return(character(0))
-  key <- cache_key(db_name = cfg$db_name, names = names)
-  dir <- geno_cache_dir(cfg, "synonyms")
-  hit <- keyed_read(dir, "synonyms", key, cfg, refresh, explain = FALSE)
-  if (!is.null(hit)) return(hit)
+
   lk <- tryCatch(
-    T3BrapiHelpers::build_synonym_lookup(names, brapi_connection = conn,
-                                         verbose = cfg$progress),
+    T3BrapiHelpers::t3_alias_lookup(
+      cfg$db_name, brapi_connection = conn, germplasm_names = names,
+      refresh = refresh, max_age_days = cfg$germplasm_max_age_days,
+      cache_root = cfg$cache_root, verbose = cfg$progress),
     error = function(e) {
-      warning("Synonym lookup failed (", conditionMessage(e),
-              "); falling back to exact-name matching.", call. = FALSE)
+      .note(cfg, "  shared germplasm table unavailable (", conditionMessage(e),
+            "); asking for these accessions' synonyms instead")
       NULL
     })
+  if (is.null(lk) && is.function(conn$search)) {
+    lk <- tryCatch(
+      T3BrapiHelpers::build_synonym_lookup(names, brapi_connection = conn,
+                                           verbose = cfg$progress),
+      error = function(e) {
+        warning("Synonym lookup failed (", conditionMessage(e),
+                "); falling back to exact-name matching.", call. = FALSE)
+        NULL
+      })
+  }
   if (is.null(lk)) return(character(0))
   .note(cfg, sprintf("  synonym map: %d aliases over %d accessions (%d synonyms)",
                      length(lk), length(names), sum(names(lk) != unname(lk))))
-  keyed_write(dir, "synonyms", key, lk)
   lk
 }

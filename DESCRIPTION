@@ -25,6 +25,7 @@ Imports:
     rlang,
     stats,
     T3BrapiHelpers,
+    T3Cache,
     tibble,
     tools,
     utils,
@@ -39,7 +40,8 @@ Suggests:
     vcfR
 Remotes:
     github::TriticeaeToolbox/BrAPI.R,
-    github::jeanlucj/T3BrapiHelpers
+    github::jeanlucj/T3BrapiHelpers,
+    github::jeanlucj/T3Cache
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

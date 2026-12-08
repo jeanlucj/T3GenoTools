@@ -13,15 +13,27 @@ build_alias_lookup(conn, names, cfg, refresh = FALSE)
 
 \item{cfg}{A \code{\link[=geno_config]{geno_config()}}.}
 
-\item{refresh}{Ignore the cache.}
+\item{refresh}{Re-download the germplasm table.}
 }
 \value{
 A named character vector (names = aliases, values = primaries).
 }
 \description{
 Maps every known alias of \code{names} -- each primary name to itself, and each
-synonym to its primary -- via \code{T3BrapiHelpers::build_synonym_lookup()}.
+synonym to its primary -- so that a VCF sample carrying a demoted preliminary
+line name is recognized as the accession that was asked for.
+}
+\details{
+It reads \code{T3BrapiHelpers::t3_alias_lookup()}, which derives the map from the
+one whole-database germplasm table in the shared cache's \verb{germplasm/} tier.
+There is no \verb{synonyms/} tier any more: it was a request-keyed subset of that
+table, which is how one repository's synonym map and another's came to
+disagree about the same accession -- and why fixing the lookup fixed nothing
+already cached. One table, one fix.
+
 Degrades to an empty lookup, i.e. exact-name matching, when synonyms are
-switched off, when the connection cannot search (as in offline tests), or
-when the lookup fails; a synonym hiccup should not abort genotyping.
+switched off, when the connection cannot query germplasm (as in offline
+tests), or when the lookup fails; a synonym hiccup should not abort
+genotyping. A database that has no cached table and no way to download one
+falls back to the per-name search, which needs no whole-database pull.
 }

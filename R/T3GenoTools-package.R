@@ -10,11 +10,14 @@
 #' @section The shared cache: every expensive intermediate is kept in one
 #'   per-user cache ([geno_cache_root()]) that all projects on the machine share,
 #'   partitioned by database ([db_slug()]) because Breedbase DbIds repeat across
-#'   the wheat, barley and oat instances.
+#'   the wheat, barley and oat instances. Its primitives are \pkg{T3Cache}'s, so
+#'   that \pkg{T3BrapiHelpers} writes its germplasm tier into the same cache
+#'   under the same rules.
 #'
-#' @section Scope: `T3BrapiHelpers` answers questions about metadata and keeps
-#'   no state. This package turns genotype data into relationship matrices and
-#'   owns the cache. See `SCOPE.md` in the source repository.
+#' @section Scope: \pkg{T3Cache} holds the cache machinery and knows nothing
+#'   about BrAPI. \pkg{T3BrapiHelpers} answers questions about metadata,
+#'   including the whole-database germplasm table. This package turns genotype
+#'   data into relationship matrices. See `SCOPE.md` in the source repository.
 #'
 #' @keywords internal
 #' @importFrom rlang %||%

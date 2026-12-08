@@ -12,7 +12,10 @@
 #'
 #' @param db_name Name of the database the connection points at, e.g.
 #'   `"T3/Oat"`, `"T3/Barley"`, `"T3/Wheat"` (the names used by
-#'   `BrAPI::getBrAPIConnection()`). Required: there is no safe default.
+#'   `BrAPI::getBrAPIConnection()`). Required: there is no safe default. Any
+#'   known spelling is accepted and folded to the canonical one by
+#'   [T3Cache::t3_db_name()], so two repositories cannot end up with two
+#'   partitions of one database.
 #' @param cache_root Root of the shared cache. `NULL` resolves it with
 #'   [geno_cache_root()].
 #' @param target_density Thin a VCF to about this many markers before parsing.
@@ -47,6 +50,12 @@
 #'   independently, and the caller's random-number stream is never touched.
 #' @param coverage_max_age_days How long a coverage table or an archived-file
 #'   list may be reused. The server's answer changes when genotyping is added.
+#' @param germplasm_max_age_days How long the shared whole-database germplasm
+#'   table (the `germplasm/` tier, written by
+#'   `T3BrapiHelpers::t3_germplasm_table()`) may be reused before it is pulled
+#'   again. Accessions are added far more often than they are renamed, and T3
+#'   does not populate BrAPI's `lastUpdate`, so there is nothing to validate it
+#'   against -- only a TTL and an explicit refresh.
 #' @param dosage_budget_bytes Largest dense dosage matrix [get_dosage()] will
 #'   cache; bigger projects are cached thinned.
 #' @param download_tries Attempts per VCF download.
@@ -79,6 +88,7 @@ geno_config <- function(db_name,
                         use_synonyms = TRUE,
                         seed = 2345,
                         coverage_max_age_days = 7,
+                        germplasm_max_age_days = 30,
                         dosage_budget_bytes = 2e9,
                         download_tries = 2,
                         retry_failed_after_days = 7,
@@ -112,6 +122,10 @@ geno_config <- function(db_name,
     # masquerade as a different request.
     as.numeric(x)
   }
+  # Canonicalize before storing it: db_name goes into every cache key, so two
+  # spellings of one database would otherwise be two different requests for the
+  # same thing -- the partition would be shared and the keys would not.
+  db_name <- T3Cache::t3_db_name(db_name)
   structure(list(
     db_name        = db_name,
     db_slug        = db_slug(db_name),
@@ -132,6 +146,7 @@ geno_config <- function(db_name,
     use_synonyms   = isTRUE(use_synonyms),
     seed           = num(seed, "seed", -Inf),
     coverage_max_age_days = num(coverage_max_age_days, "coverage_max_age_days"),
+    germplasm_max_age_days = num(germplasm_max_age_days, "germplasm_max_age_days"),
     dosage_budget_bytes   = num(dosage_budget_bytes, "dosage_budget_bytes", 1),
     download_tries = max(1L, as.integer(download_tries)),
     retry_failed_after_days = num(retry_failed_after_days, "retry_failed_after_days"),
@@ -150,24 +165,6 @@ print.geno_config <- function(x, ...) {
   }
   cat("  em_control : ", format(x$em_control), "\n", sep = "")
   invisible(x)
-}
-
-#' The cache partition for a database name
-#'
-#' `"T3/Oat"` becomes `"T3_Oat"`: every run of non-alphanumerics is replaced by
-#' one underscore. This is the convention `BrAPI_pedigree_relmat` already uses
-#' for its `output/T3_Oat/` directory.
-#'
-#' @param db_name A database name.
-#' @return A single string safe to use as a directory name.
-#' @examples
-#' db_slug("T3/Barley")
-#' @export
-db_slug <- function(db_name) {
-  s <- gsub("[^A-Za-z0-9]+", "_", db_name)
-  s <- gsub("^_+|_+$", "", s)
-  if (!nzchar(s)) stop("db_name '", db_name, "' has no usable characters.", call. = FALSE)
-  s
 }
 
 .check_cfg <- function(cfg) {

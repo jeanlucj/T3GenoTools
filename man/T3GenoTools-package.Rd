@@ -18,13 +18,16 @@ Start with \code{\link[=geno_config]{geno_config()}} and \code{\link[=build_grm]
  every expensive intermediate is kept in one
 per-user cache (\code{\link[=geno_cache_root]{geno_cache_root()}}) that all projects on the machine share,
 partitioned by database (\code{\link[=db_slug]{db_slug()}}) because Breedbase DbIds repeat across
-the wheat, barley and oat instances.
+the wheat, barley and oat instances. Its primitives are \pkg{T3Cache}'s, so
+that \pkg{T3BrapiHelpers} writes its germplasm tier into the same cache
+under the same rules.
 }
 
 \section{Scope}{
- \code{T3BrapiHelpers} answers questions about metadata and keeps
-no state. This package turns genotype data into relationship matrices and
-owns the cache. See \code{SCOPE.md} in the source repository.
+ \pkg{T3Cache} holds the cache machinery and knows nothing
+about BrAPI. \pkg{T3BrapiHelpers} answers questions about metadata,
+including the whole-database germplasm table. This package turns genotype
+data into relationship matrices. See \code{SCOPE.md} in the source repository.
 }
 
 \seealso{

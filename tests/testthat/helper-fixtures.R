@@ -4,8 +4,9 @@
 # never read or write the real shared cache.
 local_cache <- function(env = parent.frame()) {
   root <- withr::local_tempdir(.local_envir = env)
-  withr::local_options(T3GenoTools.cache_root = root, .local_envir = env)
-  withr::local_envvar(T3GENOTOOLS_CACHE = "", .local_envir = env)
+  withr::local_options(T3Cache.cache_root = root, T3GenoTools.cache_root = NULL,
+                       .local_envir = env)
+  withr::local_envvar(T3_CACHE = "", T3GENOTOOLS_CACHE = "", .local_envir = env)
   root
 }
 
@@ -91,6 +92,33 @@ fake_conn <- function(dosages = NULL, fail_download = FALSE) {
       }
       write_test_vcf(output, dosages[[as.character(genotyping_project_id)]])
     })
+}
+
+# A connection that answers GET /germplasm the way a Breedbase does, so the
+# shared germplasm tier can be exercised offline. `calls$germplasm` counts
+# requests, so a test can prove the whole-database pull happened once.
+fake_germ_conn <- function(records = NULL, base = fake_conn()) {
+  if (is.null(records)) {
+    records <- list(
+      list(germplasmDbId = "5", germplasmName = "N5",
+           synonyms = list("PRELIM_N5")),
+      list(germplasmDbId = "6", germplasmName = "N6", synonyms = list()),
+      list(germplasmDbId = "99", germplasmName = "SOMEONE_ELSE",
+           synonyms = list("PRELIM_X")))
+  }
+  base$calls$germplasm <- 0L
+  base$search <- function(call, body = list(), ...) {
+    stop("the whole-database germplasm table should have answered this")
+  }
+  base$get <- function(call, query = list(), ...) {
+    if (!identical(call, "germplasm")) stop("unexpected call: ", call)
+    base$calls$germplasm <- base$calls$germplasm + 1L
+    list(metadata = list(pagination = list(currentPage = 0L, pageSize = 1000L,
+                                           totalCount = length(records),
+                                           totalPages = 1L)),
+         data = records)
+  }
+  base
 }
 
 fake_accessions <- function(n = 10) {

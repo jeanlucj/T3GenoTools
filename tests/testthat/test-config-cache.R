@@ -14,22 +14,42 @@ test_that("db_slug follows the BrAPI_pedigree_relmat convention", {
   expect_equal(db_slug("T3/Wheat Sandbox"), "T3_Wheat_Sandbox")
   expect_equal(db_slug("/T3//Barley/"), "T3_Barley")
   expect_error(db_slug("///"), "usable")
+  # One registry, so one partition however a repository spells a database.
+  expect_equal(db_slug("oat.triticeaetoolbox.org"), "T3_Oat")
+  expect_equal(db_slug("T3/Oat [SANDBOX]"), "T3_Oat_Sandbox")
+})
+
+test_that("a database name is canonicalized before it goes into a key", {
+  # db_name is in every cache key: two spellings of one database would share a
+  # partition and not share its keys.
+  expect_equal(geno_config("oat.triticeaetoolbox.org")$db_name, "T3/Oat")
+  expect_equal(geno_config("T3/Oat [SANDBOX]")$db_name, "T3/Oat Sandbox")
+  expect_equal(geno_config("T3/Test")$db_name, "T3/Test")   # unknown, unchanged
 })
 
 test_that("the cache root resolves argument > option > env var > R_user_dir", {
-  withr::local_options(T3GenoTools.cache_root = NULL)
-  withr::local_envvar(T3GENOTOOLS_CACHE = "")
+  withr::local_options(T3Cache.cache_root = NULL, T3GenoTools.cache_root = NULL)
+  withr::local_envvar(T3_CACHE = "", T3GENOTOOLS_CACHE = "")
   expect_equal(geno_cache_root(), tools::R_user_dir("T3GenoTools", "data"))
-  withr::local_envvar(T3GENOTOOLS_CACHE = "/env/root")
+  withr::local_envvar(T3_CACHE = "/env/root")
   expect_equal(geno_cache_root(), "/env/root")
   withr::local_options(T3GenoTools.cache_root = "/opt/root")
   expect_equal(geno_cache_root(), "/opt/root")
   expect_equal(geno_cache_root("/arg/root"), "/arg/root")
 })
 
+test_that("T3GENOTOOLS_CACHE still works, with a deprecation warning", {
+  withr::local_options(T3Cache.cache_root = NULL, T3GenoTools.cache_root = NULL)
+  withr::local_envvar(T3_CACHE = "", T3GENOTOOLS_CACHE = "/legacy/root")
+  withr::defer(T3Cache:::.reset_envvar_warning())
+  T3Cache:::.reset_envvar_warning()
+  expect_warning(expect_equal(geno_cache_root(), "/legacy/root"),
+                 class = "t3cache_deprecated_envvar")
+})
+
 test_that("the default root is the data dir, not the purgeable cache dir", {
-  withr::local_options(T3GenoTools.cache_root = NULL)
-  withr::local_envvar(T3GENOTOOLS_CACHE = "")
+  withr::local_options(T3Cache.cache_root = NULL, T3GenoTools.cache_root = NULL)
+  withr::local_envvar(T3_CACHE = "", T3GENOTOOLS_CACHE = "")
   expect_false(identical(geno_cache_root(), tools::R_user_dir("T3GenoTools", "cache")))
 })
 
@@ -168,7 +188,9 @@ test_that(".with_lock returns someone else's result instead of redoing it", {
 })
 
 test_that("stable_hash is pinned: a change here renames every cache entry", {
-  # Verified identical under R 4.5.2 and R 4.6.1 (rlang::hash was not).
+  # The primitive lives in T3Cache now; this checks that the shared cache's file
+  # names did not move when it did. Verified identical under R 4.5.2 and R 4.6.1
+  # (rlang::hash was not).
   x <- list(a = c("x", NA, ""), b = c(1.5, NA, -0), c = 1:3,
             d = matrix(1:4 / 3, 2, dimnames = list(c("r1", "r2"), NULL)),
             e = NULL, f = c(TRUE, NA))
@@ -191,9 +213,4 @@ test_that("stable_hash distinguishes what should differ", {
   expect_error(h(function() 1), "cannot hash")
 })
 
-test_that("the pre-4.5 md5 fallback gives the same answer", {
-  bytes <- charToRaw("some bytes")
-  f <- withr::local_tempfile()
-  writeBin(bytes, f)
-  expect_identical(T3GenoTools:::.md5_raw(bytes), unname(tools::md5sum(f)))
-})
+# The md5 fallback for R < 4.5 is tested where it now lives, in T3Cache.
